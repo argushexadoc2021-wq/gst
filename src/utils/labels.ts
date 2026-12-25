@@ -1,0 +1,1 @@
+export const MOVE: Record<string, string> = { SUPPLY: 'Sales dispatch', JOB_WORK: 'Job work', REPAIR: 'Sent for repair', OUTSIDE_PROCESSING: 'Outside processing', STOCK_TRANSFER: 'Stock transfer to own unit', SALES_RETURN: 'Sales return', OTHER: 'Other movement' };

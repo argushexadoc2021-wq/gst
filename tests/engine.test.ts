@@ -1,0 +1,29 @@
+// The browser's preview and the database must agree to the paisa.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { compute, fyOf, gstinValid, inWords, monthEnd, stateCode } from '@/utils/gst';
+import { groupSum } from '@/pages/Reports';
+import { slots } from '@/pages/GSTReturns';
+import { ewayState } from '@/pages/EWayBills';
+import { orderLines, groupDeliveries } from '@/services/erp';
+const l = (o = {}) => ({ quantity: 10, rate: 100, discount_pct: 0, gst_rate: 18, cess_rate: 0, supply_class: 'TAXABLE', ...o });
+describe('calculation', () => {
+  it('splits tax by place of supply', () => { const a = compute('33', 'B2B', '33', false, true, [l()]).totals; expect([a.cgst, a.sgst, a.igst, a.total]).toEqual([90, 90, 0, 1180]); const b = compute('33', 'B2B', '29', false, true, [l()]).totals; expect([b.cgst, b.igst, b.total]).toEqual([0, 180, 1180]); });
+  it('charges IGST to SEZ in the same state and nothing under LUT', () => { expect(compute('33', 'SEZWP', '33', false, true, [l()]).totals.igst).toBe(180); expect(compute('33', 'EXPWOP', '96', false, true, [l()]).totals.total).toBe(1000); });
+  it('leaves reverse-charge tax out of the total', () => expect(compute('33', 'B2B', '33', true, true, [l()]).totals).toMatchObject({ cgst: 90, total: 1000 }));
+  it('handles half-typed input', () => expect(compute('33', 'B2B', '33', false, true, [l({ quantity: '', rate: '1.' as any }) as any]).totals.total).toBe(0));
+  it('checks GSTIN check digits', () => { expect(gstinValid('27AAPFU0939F1ZV')).toBe(true); expect(gstinValid('27AAPFU0939F1ZW')).toBe(false); });
+  it('works out years, months, states and words', () => { expect([fyOf('2026-03-31'), fyOf('2026-04-01'), monthEnd('2028-02-01')]).toEqual(['2025-26', '2026-27', '2028-02-29']); expect(stateCode('Tamil Nadu (33)')).toBe('33'); expect(inWords(125000.5)).toBe('Indian Rupees One Lakh Twenty Five Thousand and Fifty Paise Only'); });
+  it('uses the ERP discount formula for order lines', () => { const o: any = { part_name: 'A', quantity: 1, items: [{ partName: 'X', quantity: 4, unitPrice: 100, discount: 10, unitDiscount: 5, gst: 18, hsn: '7326', unit: 'Nos' }, { partName: 'Y', quantity: 1, unitPrice: 50, discount: 10, gst: 5 }] }; const r = orderLines(o); expect([r[0].rate * r[0].quantity, r[0].discount_pct]).toEqual([340, 0]); expect([r[1].rate, r[1].discount_pct, r[1].gst_rate]).toEqual([50, 10, 5]); });
+  it('groups ERP challan rows and ignores cancelled ones', () => { const g = groupDeliveries([{ delivery_no: 'D1', status: 'Cancelled', quantity: 9 }, { delivery_no: 'D1', status: 'Pending', quantity: 5, dispatch_qty: 3, unit_price: 2 }] as any); expect([g.length, g[0].qty, g[0].value]).toEqual([1, 3, 6]); });
+  it('lists what a registration owes', () => { const rules: any = [{ rule_key: 'due_days', state_code: null, effective_from: '2021-01-01', effective_to: null, value: { GSTR1: { MONTHLY: 11, QUARTERLY: 13 }, GSTR3B: { MONTHLY: 20, QUARTERLY: 24 } } }, { rule_key: 'due_days_3b_quarterly', state_code: '33', effective_from: '2021-01-01', effective_to: null, value: 22 }]; const m = slots({ filing_frequency: 'MONTHLY', state_code: '33' } as any, '2026-27', [], rules, '2026-06-15'); expect(m.length).toBe(6); expect(m.find((s) => s.type === 'GSTR1' && s.from === '2026-05-01')).toMatchObject({ due: '2026-06-11', late: true }); const q = slots({ filing_frequency: 'QUARTERLY', state_code: '33' } as any, '2026-27', [], rules, '2026-07-15'); expect(q.find((s) => s.type === 'GSTR3B' && s.from === '2026-04-01')).toMatchObject({ to: '2026-06-30', due: '2026-07-22', late: false }); const old = slots({ filing_frequency: 'MONTHLY', state_code: '33', created_at: '2026-06-10T00:00:00Z' } as any, '2026-27', [], rules, '2026-06-15'); expect(old.map((s) => [s.from, s.before])).toContainEqual(['2026-04-01', true]); expect(old.filter((s) => s.late).map((s) => s.from)).toEqual(['2026-05-01']); });
+  it('sees expiry of e-way bills', () => { const n = Date.parse('2026-11-10T00:00:00Z'); expect([ewayState({ status: 'Active', valid_upto: '2026-11-09T00:00:00Z' }, n), ewayState({ status: 'Active', valid_upto: '2026-11-10T05:00:00Z' }, n), ewayState({ status: 'Pending', valid_upto: null }, n)]).toEqual(['Expired', 'Expiring soon', 'Pending']); });
+  it('adds up without drift', () => expect(groupSum(Array(1000).fill({ v: 0.1 }), () => 'a', { v: (r: any) => r.v })[0].v).toBe(100));
+});
+const url = process.env.TEST_DATABASE_URL ?? ''; if (url && !/@?(127\.0\.0\.1|localhost)[:/]/.test(url)) throw new Error('TEST_DATABASE_URL must be a local throwaway database');
+(url ? describe : describe.skip)('browser and database agree', () => {
+  const db = new pg.Client({ connectionString: url }); beforeAll(() => db.connect().then(() => undefined)); afterAll(() => db.end());
+  it('on 400 mixed documents', async () => { let s = 7; const rnd = (n: number) => { s = (s * 1103515245 + 12345) % 2147483648; return s % n; }; const pick = <T,>(a: T[]) => a[rnd(a.length)];
+    for (let k = 0; k < 400; k++) { const items = Array.from({ length: 1 + rnd(5) }, () => l({ quantity: (1 + rnd(99999)) / 1000, rate: (1 + rnd(9999999)) / 10000, discount_pct: pick([0, 2.5, 10, 33.3333]), gst_rate: pick([0.25, 3, 5, 18, 40]), cess_rate: pick([0, 0, 12]), supply_class: pick(['TAXABLE', 'TAXABLE', 'NIL', 'EXEMPT']) })); const a: [string, string, string, boolean, boolean] = ['33', pick(['B2B', 'B2C', 'SEZWP', 'SEZWOP', 'EXPWP', 'EXPWOP']), pick(['33', '29']), rnd(4) === 0, rnd(3) > 0];
+      const q = (await db.query('select public.gst_compute($1,$2,$3,$4,$5,$6) r', [...a, JSON.stringify(items)])).rows[0].r; const t = compute(...a, items); expect(Object.fromEntries(Object.keys(t.totals).map((x) => [x, Number(q.totals[x])])), JSON.stringify([a, items])).toEqual(t.totals); q.items.forEach((x: any, i: number) => expect(Number(x.total)).toBe(t.items[i].total)); } });
+});

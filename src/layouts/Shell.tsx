@@ -1,0 +1,26 @@
+import { useState, type ReactNode } from 'react';
+import { NavLink } from 'react-router-dom';
+import { ArrowLeftRight, BarChart3, FileCheck2, FileText, History, LayoutDashboard, LogOut, Menu, Settings, Truck, Users, ScrollText } from 'lucide-react';
+import { toast } from 'sonner';
+import clsx from 'clsx';
+import { useApp } from '@/hooks/useApp';
+import type { Module } from '@/types';
+const NAV: [string, string, typeof FileText, Module | null][] = [['/', 'Dashboard', LayoutDashboard, null], ['/invoices', 'GST Invoices', FileText, 'gst-invoices'], ['/returns', 'GST Returns', FileCheck2, 'gst-returns'], ['/challans', 'Delivery Challans', ScrollText, 'gst-dc'], ['/eway', 'E-Way Bills', Truck, 'gst-eway'], ['/reconciliation', 'Reconciliation', ArrowLeftRight, 'gst-recon'], ['/reports', 'Reports', BarChart3, 'gst-reports'], ['/settings', 'Company & GST Settings', Settings, 'gst-settings'], ['/users', 'Users & Permissions', Users, null], ['/audit', 'Audit History', History, 'gst-audit']];
+export function Shell({ children }: { children: ReactNode }) {
+  const a = useApp(); const [open, setOpen] = useState(false); const ok = a.ready && !!a.company;
+  return <div className="min-h-screen lg:pl-52">
+    {open && <button aria-label="Close menu" className="fixed inset-0 z-20 bg-slate-900/30 lg:hidden" onClick={() => setOpen(false)} />}
+    <aside className={clsx('fixed inset-y-0 left-0 z-30 flex w-52 flex-col bg-brand-900 text-white transition-transform lg:visible lg:translate-x-0', !open && 'invisible -translate-x-full')}>
+      <div className="border-b border-white/10 px-4 py-3"><div className="font-bold tracking-wide">ARGUS</div><div className="text-xs text-white/70">GST &amp; Logistics</div></div>
+      <nav className="flex-1 space-y-0.5 overflow-y-auto p-2">{NAV.filter(([p, , , m]) => p === '/' || (ok && (p === '/users' ? a.isAdmin : m && a.can(m)))).map(([to, l, I]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)} className={({ isActive }) => clsx('flex items-center gap-2 rounded px-2.5 py-1.5 text-[13px]', isActive ? 'bg-white/15 font-medium' : 'text-white/80 hover:bg-white/10')}><I className="h-4 w-4 shrink-0" />{l}</NavLink>)}</nav>
+      <div className="border-t border-white/10 p-3 text-xs"><div className="truncate">{a.session?.user?.full_name || a.session?.email}</div><button className="mt-1 flex items-center gap-1 text-white/70 hover:text-white" onClick={() => void a.signOut()}><LogOut className="h-3.5 w-3.5" />Sign out</button></div>
+    </aside>
+    <div className="sticky top-0 z-10 flex min-h-12 flex-wrap items-center gap-2 border-b border-line bg-white px-3 py-1.5">
+      <button className="btn btn-ghost px-2 lg:hidden" aria-label="Open menu" onClick={() => setOpen(true)}><Menu className="h-4 w-4" /></button>
+      {a.companies.length ? <select aria-label="Company" title="Also changes the company selected in the ERP" className="input w-56" value={a.company?.id ?? ''} onChange={(e) => void a.setCompany(e.target.value).catch((x) => toast.error(x.message))}><option value="" disabled>Select a company</option>{a.companies.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}</select> : <span className="font-medium">{a.company?.company_name}</span>}
+      {a.registrations.length > 0 && <select aria-label="GST registration" className="input w-64" value={a.reg?.id ?? ''} onChange={(e) => a.setReg(e.target.value)}>{a.registrations.map((r) => <option key={r.id} value={r.id}>{r.gstin} · {r.trade_name || r.legal_name}</option>)}</select>}
+      {a.session?.demo?.active && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">Demo company</span>}
+    </div>
+    <main className="mx-auto max-w-[1500px] p-3 sm:p-4">{children}</main>
+  </div>;
+}
