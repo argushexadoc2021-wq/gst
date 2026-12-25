@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { all, rpc, setupMissing, supabase } from '@/services/supabase';
-import type { Action, Module, Registration } from '@/types';
+import type { Action, Module, Registration, Service } from '@/types';
 
 interface Company { id: string; company_name: string; code: string | null; status: string }
 interface Session { status: string; email?: string; user?: { id: string; full_name: string; role: string; company_id: string | null }; company?: Company | null; companies?: Company[]; demo?: { active: boolean; company_name: string } | null }
@@ -43,3 +43,5 @@ export function AppProvider({ children }: { children: ReactNode }) {
 }
 /** A query tied to the company and registration on screen, so switching never shows another company's rows. */
 export function useData<T>(key: unknown[], fn: () => Promise<T>, enabled = true) { const { company, reg, ready } = useApp(); return useQuery<T>({ queryKey: [...key, company?.id, reg?.id], queryFn: fn, enabled: ready && !!company && enabled }); }
+/** The environment in use per service of a GSTIN. Missing = not connected, also when the connection tables do not exist yet. */
+export function useConnections(regId?: string) { const { reg } = useApp(); const id = regId ?? reg?.id; return useData(['conn', id], async () => { try { return await rpc<Partial<Record<Service, 'SANDBOX' | 'PRODUCTION'>>>('gst_connection_status', { p_registration: id }); } catch (e) { if (setupMissing(e)) return {}; throw e; } }, !!id).data; }

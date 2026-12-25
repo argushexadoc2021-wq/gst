@@ -13,13 +13,16 @@ In the Supabase SQL editor of the CNCFORGE project, run these files one at a tim
 1. `supabase/migrations/0001_gst_schema.sql`
 2. `supabase/migrations/0002_gst_functions.sql`
 3. `supabase/migrations/0003_gst_rules_seed.sql`
+4. `supabase/migrations/0004_gst_connections.sql`
+
+If 0001-0003 were run earlier, run only 0004. Do it before publishing the matching web application. Publishing first is not harmful: the connection screen then asks for 0004 and the rest works as before.
 
 Each file is one transaction: after an error nothing of that file is kept. Do not use `supabase db push`, because the migration history belongs to the ERP repository.
 
 Check the result:
 
 ```sql
-select count(*) from pg_tables where schemaname='public' and tablename like 'gst\_%';   -- 17
+select count(*) from pg_tables where schemaname='public' and tablename like 'gst\_%';   -- 22
 select count(*) from gst_rules;                                                         -- more than 0
 ```
 
@@ -44,7 +47,7 @@ Any static host works; `vercel.json` is included.
 
 ## 6. GST provider (optional)
 
-See [API_INTEGRATION.md](API_INTEGRATION.md). Until then use the JSON exports on the government portals, then enter the e-way bill numbers and ARNs in the application. An IRN can be stored only through a provider.
+See [API_INTEGRATION.md](API_INTEGRATION.md). Without a provider use the JSON exports on the government portals, then enter the e-way bill numbers and ARNs in the application. An IRN can be stored only through a provider.
 
 ## Rollback
 

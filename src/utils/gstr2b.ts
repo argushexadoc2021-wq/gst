@@ -27,8 +27,9 @@ export function parse2bRows(rows: unknown[][], note = false): Entry2B[] {
   throw new Error('The needed columns were not found: GSTIN of supplier, document number, date, taxable value, IGST, CGST and SGST');
 }
 export function csvRows(t: string): string[][] { const out: string[][] = [[]]; let cur = '', q = false; const s = t.replace(/^\ufeff/, ''); for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c === '"' && s[i + 1] === '"') { cur += '"'; i++; } else if (c === '"') q = false; else cur += c; } else if (c === '"') q = true; else if (c === ',') { out[out.length - 1].push(cur); cur = ''; } else if (c === '\n') { out[out.length - 1].push(cur.replace(/\r$/, '')); cur = ''; out.push([]); } else cur += c; } out[out.length - 1].push(cur); return out.filter((r) => r.some((x) => x.trim())); }
+export const sha256 = async (b: BufferSource) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
 export async function parse2bFile(f: File): Promise<Parsed2B & { hash: string }> {
-  if (f.size > 20 * 1024 * 1024) throw new Error('The file is larger than 20 MB'); const buf = await f.arrayBuffer(); const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (f.size > 20 * 1024 * 1024) throw new Error('The file is larger than 20 MB'); const buf = await f.arrayBuffer(); const hash = await sha256(buf);
   if (/\.json$/i.test(f.name)) return { ...parse2bJson(new TextDecoder().decode(buf)), hash }; if (/\.csv$/i.test(f.name)) return { gstin: '', period: '', entries: parse2bRows(csvRows(new TextDecoder().decode(buf))), skipped: [], hash };
   if (!/\.xlsx$/i.test(f.name)) throw new Error('Choose the JSON or Excel (.xlsx) file from the GST portal, or a CSV');
   const { default: read } = await import('read-excel-file/browser'); const sheets = (await read(f)) as unknown as { sheet: string; data: unknown[][] }[]; const entries: Entry2B[] = [], skipped: string[] = [];

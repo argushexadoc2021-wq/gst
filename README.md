@@ -7,7 +7,7 @@ GST invoices, GST returns, delivery challans and e-way bills on the existing CNC
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Backup, database setup, login, hosting, first use, rollback |
 | [docs/AUDIT_REPORT.md](docs/AUDIT_REPORT.md) | What exists in the ERP, how it is reused, data problems to fix |
 | [docs/DATABASE.md](docs/DATABASE.md) | New tables, permissions, row level security, locking |
-| [docs/API_INTEGRATION.md](docs/API_INTEGRATION.md) | GST provider connection and the names of its secrets |
+| [docs/API_INTEGRATION.md](docs/API_INTEGRATION.md) | GST provider connection, set-up and go-live order |
 | [docs/TESTING.md](docs/TESTING.md) | Tests, results and what is not tested |
 
 ## Run locally

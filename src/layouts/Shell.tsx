@@ -4,9 +4,15 @@ import { ArrowLeftRight, BarChart3, FileCheck2, FileText, History, LayoutDashboa
 import { toast } from 'sonner';
 import clsx from 'clsx';
 import { Logo, PoweredBy } from '@/components/Brand';
-import { useApp } from '@/hooks/useApp';
+import { useApp, useConnections } from '@/hooks/useApp';
 import type { Module } from '@/types';
 const NAV: [string, string, typeof FileText, Module | null][] = [['/', 'Dashboard', LayoutDashboard, null], ['/invoices', 'GST Invoices', FileText, 'gst-invoices'], ['/returns', 'GST Returns', FileCheck2, 'gst-returns'], ['/challans', 'Delivery Challans', ScrollText, 'gst-dc'], ['/eway', 'E-Way Bills', Truck, 'gst-eway'], ['/reconciliation', 'Reconciliation', ArrowLeftRight, 'gst-recon'], ['/reports', 'Reports', BarChart3, 'gst-reports'], ['/settings', 'Company & GST Settings', Settings, 'gst-settings'], ['/users', 'Users & Permissions', Users, null], ['/audit', 'Audit History', History, 'gst-audit']];
+/** Always on screen, so a sandbox is never mistaken for the real government systems. */
+function Connected() {
+  const c = useConnections(), { can } = useApp(); if (!c) return null; const v = Object.values(c), n = v.length, live = v.filter((x) => x === 'PRODUCTION').length; const text = !n ? 'GST portal: not connected' : live === n ? `GST portal: production${n < 3 ? ` (${n} of 3)` : ''}` : live ? `GST portal: ${live} production, ${n - live} sandbox` : `GST portal: sandbox, test only`;
+  const tip = ([['EINVOICE', 'E-invoice'], ['EWAY', 'E-way bill'], ['RETURNS', 'Returns']] as const).map(([k, l]) => `${l}: ${c[k] === 'PRODUCTION' ? 'production' : c[k] === 'SANDBOX' ? 'sandbox' : 'not connected'}`).join('\n'); const cls = clsx('ml-auto whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium', !n ? 'bg-slate-100 text-slate-700' : live === n ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-100 text-amber-900');
+  return can('gst-settings') ? <NavLink to="/settings?tab=api" title={tip} className={cls}>{text}</NavLink> : <span title={tip} className={cls}>{text}</span>;
+}
 export function Shell({ children }: { children: ReactNode }) {
   const a = useApp(); const [open, setOpen] = useState(false); const ok = a.ready && !!a.company;
   return <div className="flex min-h-screen flex-col lg:pl-52">
@@ -22,6 +28,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {a.companies.length ? <select aria-label="Company" title="Also changes the company selected in the ERP" className="input w-56" value={a.company?.id ?? ''} onChange={(e) => void a.setCompany(e.target.value).catch((x) => toast.error(x.message))}><option value="" disabled>Select a company</option>{a.companies.map((c) => <option key={c.id} value={c.id}>{c.company_name}</option>)}</select> : <span className="font-medium">{a.company?.company_name}</span>}
       {a.registrations.length > 0 && <select aria-label="GST registration" className="input w-64" value={a.reg?.id ?? ''} onChange={(e) => a.setReg(e.target.value)}>{a.registrations.map((r) => <option key={r.id} value={r.id}>{r.gstin} · {r.trade_name || r.legal_name}</option>)}</select>}
       {a.session?.demo?.active && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">Demo company</span>}
+      {a.reg && <Connected />}
     </div>
     <main className="mx-auto w-full max-w-[1500px] flex-1 p-3 sm:p-4">{children}</main>
     <footer className="border-t border-line bg-white py-1.5 print:hidden"><PoweredBy /></footer>

@@ -4,7 +4,7 @@ import QRCode from 'qrcode';
 import type { Challan, Eway, GstDoc, Line, Party, Registration } from '@/types';
 import { MOVE } from './labels';
 import { amt, date, dateTime, inWords, qty, stateName } from './gst';
-export interface Einvoice { id: string; environment: string; status: string; irn: string; ack_no: string | null; ack_date: string | null; signed_qr: string | null; cancelled_at: string | null }
+export interface Einvoice { id: string; environment: string; status: string; irn: string; ack_no: string | null; ack_date: string | null; signed_qr: string | null; signed_invoice?: string | null; cancelled_at: string | null }
 const W = 210, M = 12; const last = (d: jsPDF) => (d as any).lastAutoTable.finalY as number;
 /** City and PIN, unless the address already says them. */
 const place = (a?: string | null, c?: string | null, p?: string | null) => [c, p].filter((x) => x && !(a ?? '').toLowerCase().includes(x.toLowerCase())).join(' - ');
