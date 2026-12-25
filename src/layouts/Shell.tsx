@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { ArrowLeftRight, BarChart3, FileCheck2, FileText, History, LayoutDashboard, LogOut, Menu, Settings, Truck, Users, ScrollText } from 'lucide-react';
 import { toast } from 'sonner';
 import clsx from 'clsx';
-import { BiLogo, PoweredBy } from '@/components/Brand';
+import { Logo, PoweredBy } from '@/components/Brand';
 import { useApp } from '@/hooks/useApp';
 import type { Module } from '@/types';
 const NAV: [string, string, typeof FileText, Module | null][] = [['/', 'Dashboard', LayoutDashboard, null], ['/invoices', 'GST Invoices', FileText, 'gst-invoices'], ['/returns', 'GST Returns', FileCheck2, 'gst-returns'], ['/challans', 'Delivery Challans', ScrollText, 'gst-dc'], ['/eway', 'E-Way Bills', Truck, 'gst-eway'], ['/reconciliation', 'Reconciliation', ArrowLeftRight, 'gst-recon'], ['/reports', 'Reports', BarChart3, 'gst-reports'], ['/settings', 'Company & GST Settings', Settings, 'gst-settings'], ['/users', 'Users & Permissions', Users, null], ['/audit', 'Audit History', History, 'gst-audit']];
@@ -12,7 +12,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return <div className="flex min-h-screen flex-col lg:pl-52">
     {open && <button aria-label="Close menu" className="fixed inset-0 z-20 bg-slate-900/30 lg:hidden" onClick={() => setOpen(false)} />}
     <aside className={clsx('fixed inset-y-0 left-0 z-30 flex w-52 flex-col bg-brand-900 text-white transition-transform lg:visible lg:translate-x-0', !open && 'invisible -translate-x-full')}>
-      <div className="border-b border-white/10 px-3 py-3"><BiLogo className="w-full" /><div className="mt-2 text-center text-xs font-medium text-white/80">GST &amp; Logistics</div></div>
+      <div className="border-b border-white/10 px-3 py-3"><Logo className="mx-auto w-28" /><div className="mt-2 text-center text-xs font-medium text-white/80">GST &amp; Logistics</div></div>
       <nav className="flex-1 space-y-0.5 overflow-y-auto p-2">{NAV.filter(([p, , , m]) => p === '/' || (ok && (p === '/users' ? a.isAdmin : m && a.can(m)))).map(([to, l, I]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => setOpen(false)} className={({ isActive }) => clsx('flex items-center gap-2 rounded px-2.5 py-1.5 text-[13px]', isActive ? 'bg-white/15 font-medium' : 'text-white/80 hover:bg-white/10')}><I className="h-4 w-4 shrink-0" />{l}</NavLink>)}</nav>
       <div className="border-t border-white/10 p-3 text-xs"><div className="truncate">{a.session?.user?.full_name || a.session?.email}</div><button className="mt-1 flex items-center gap-1 text-white/70 hover:text-white" onClick={() => void a.signOut()}><LogOut className="h-3.5 w-3.5" />Sign out</button></div>
       <PoweredBy dark className="border-t border-white/10 px-2 py-2" />
